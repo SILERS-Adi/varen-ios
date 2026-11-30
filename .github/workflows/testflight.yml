@@ -72,10 +72,9 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/VAREN.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID"
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+          # Podpis ręczny (Apple Distribution + profil „VAREN App Store CI”) jest w konfiguracji Release
+          # celu App w project.pbxproj — nie w linii poleceń, bo tam dotknąłby też pakietów Capacitora.
 
       - name: Wysyłka do TestFlight
         env:
