@@ -28,6 +28,8 @@
 	<array>
 		<string>pl</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>VAREN używa aparatu do zeskanowania kodu, który łączy aplikację z Twoim sklepem.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

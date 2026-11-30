@@ -1,11 +1,12 @@
 name: TestFlight
 
 # Ręcznie uruchamiane budowanie na Macu GitHuba i wysyłka do TestFlight.
-# Sekrety repo (ustawia owner, nigdy w kodzie):
-#   APPLE_TEAM_ID        – identyfikator zespołu z developer.apple.com → Membership details
-#   ASC_KEY_ID           – Key ID klucza App Store Connect API
-#   ASC_ISSUER_ID        – Issuer ID z tej samej strony
-#   ASC_KEY_P8           – cała treść pliku AuthKey_XXXX.p8 (ustawione z secrets/ przez gh, nigdy w repo)
+# Sekrety repo (nigdy w kodzie; źródła w secrets/ poza git):
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 – klucz App Store Connect API (wysyłka)
+#   DIST_P12_B64, DIST_P12_PASSWORD                      – certyfikat Apple Distribution z kluczem (tools/podpis.mjs)
+#   PROFILE_B64                                          – profil App Store „VAREN App Store CI” (z Associated Domains)
+# Podpis ręczny certyfikatem dystrybucyjnym już przy archiwum — dzięki temu w aplikacji są
+# uprawnienia (Associated Domains); archiwum bez podpisu je gubiło.
 on:
   workflow_dispatch:
 
@@ -31,21 +32,38 @@ jobs:
 
       - run: npx cap sync ios
 
-      - name: Klucz App Store Connect
+      - name: Klucze i podpis
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DIST_P12_B64: ${{ secrets.DIST_P12_B64 }}
+          DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+          PROFILE_B64: ${{ secrets.PROFILE_B64 }}
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          KC="$RUNNER_TEMP/podpis.keychain-db"
+          KCP=$(openssl rand -hex 12)
+          security create-keychain -p "$KCP" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KCP" "$KC"
+          printf '%s' "$DIST_P12_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KC" -P "$DIST_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCP" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/dist.p12"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          printf '%s' "$PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/varen.mobileprovision"
+          UUID=$(security cms -D -i "$RUNNER_TEMP/varen.mobileprovision" | plutil -extract UUID raw -o - -)
+          cp "$RUNNER_TEMP/varen.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
+          security find-identity -v -p codesigning "$KC" | sed 's/"[^"]*"/"…"/'
 
       - name: Archiwum
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -eu
           xcodebuild -version
@@ -55,9 +73,9 @@ jobs:
             -archivePath "$RUNNER_TEMP/VAREN.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
-          # Archiwum bez podpisu (podpis przy archive wymagał profilu deweloperskiego i urządzenia);
-          # podpis dystrybucyjny robi eksport niżej — kluczem API, certyfikat w chmurze Apple.
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID"
 
       - name: Wysyłka do TestFlight
         env:
@@ -66,16 +84,22 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -eu
-          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" ios/ExportOptions.plist
+          P=ios/ExportOptions.plist
+          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" $P
+          /usr/libexec/PlistBuddy -c "Set :signingStyle manual" $P
+          /usr/libexec/PlistBuddy -c "Add :signingCertificate string Apple Distribution" $P
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" $P
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:pl.varen.app string $PROFILE_UUID" $P
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/VAREN.xcarchive" \
-            -exportOptionsPlist ios/ExportOptions.plist \
+            -exportOptionsPlist $P \
             -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
-      - name: Sprzątanie klucza
+      - name: Sprzątanie
         if: always()
-        run: rm -rf "$RUNNER_TEMP/asc"
+        run: |
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/varen.mobileprovision"
+          security delete-keychain "$RUNNER_TEMP/podpis.keychain-db" 2>/dev/null || true
