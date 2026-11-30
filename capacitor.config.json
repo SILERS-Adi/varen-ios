@@ -1,0 +1,18 @@
+{
+  "appId": "pl.varen.app",
+  "appName": "VAREN",
+  "webDir": "www",
+  "server": {
+    "url": "https://varen.pl/app?source=ios",
+    "allowNavigation": [
+      "varen.pl", "*.varen.pl", "konto.silers.pl",
+      "ashera.pl", "diametowakrolowa.pl", "kddonline.pl", "pawelraro.pl",
+      "poleprawdy.pl", "spotkanie.silers.pl", "swiat-czasu.pl", "zoriazlasu.pl"
+    ]
+  },
+  "ios": {
+    "backgroundColor": "#152235",
+    "appendUserAgent": "VarenApp-iOS",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}
