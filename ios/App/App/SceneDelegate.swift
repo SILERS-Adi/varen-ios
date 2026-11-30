@@ -9,7 +9,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = CAPBridgeViewController()
+        window?.rootViewController = VarenRootViewController()
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
@@ -24,7 +24,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// Universal Link otwiera adres w oknie aplikacji (tylko domeny z allowNavigation — reszta i tak nie przejdzie).
     private func openInWebView(_ url: URL, attempts: Int) {
         guard url.scheme == "https" else { return }
-        if let webView = (window?.rootViewController as? CAPBridgeViewController)?.bridge?.webView {
+        if let webView = (window?.rootViewController as? VarenRootViewController)?.webView {
             webView.load(URLRequest(url: url))
         } else if attempts > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.openInWebView(url, attempts: attempts - 1) }
