@@ -13,6 +13,13 @@
 		<string>applinks:poleprawdy.pl</string>
 		<string>applinks:swiat-czasu.pl</string>
 		<string>applinks:zoriazlasu.pl</string>
+		<string>applinks:spotkanie.silers.pl</string>
+		<string>applinks:bliskozycia.pl</string>
+		<string>applinks:czytaniadladuszy.pl</string>
+		<string>applinks:gabinetokultystyczny.pl</string>
+		<string>applinks:lummun.pl</string>
+		<string>applinks:motoryki.pl</string>
+		<string>applinks:nowa.dominex.info</string>
 		<string>webcredentials:varen.pl</string>
 	</array>
 </dict>
