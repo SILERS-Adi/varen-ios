@@ -9,6 +9,9 @@ rekord w App Store Connect: aplikacja 6841071799 (VAREN, polski, SKU varen-ios).
 - Tylko iPhone (`TARGETED_DEVICE_FAMILY = 1`).
 - Budowa w chmurze: `.github/workflows/testflight.yml` (ręcznie, Mac GitHuba, podpis automatyczny kluczem App Store Connect API, wysyłka do TestFlight).
 
+- 19.12.2026: budowa 7 w TestFlight (grupa „Zespół VAREN”) — dopisane domeny sklepów dodanych po październiku.
+- Serwer VAREN NIE sprawdza jeszcze `VarenApp-iOS`, więc blokada zakupów cyfrowych (niżej) nie działa — do zrobienia przed App Store.
+
 ## Decyzje ownera
 - 30.11.2026: **bez zakupów treści cyfrowych w aplikacji** (wytyczna Apple 3.1.1) — kursy, e-booki, audiobooki, Klub, Ścieżki
   nie są kupowane na iPhonie; treści kupione wcześniej działają. Sesje, warsztaty, produkty fizyczne — normalnie.
